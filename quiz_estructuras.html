@@ -1,0 +1,284 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz de Estructuras y Montajes</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; font-size: 16px; padding: 10px; }
+        #quiz { max-width: 100%; margin: auto; }
+        .question { margin-bottom: 30px; }
+        label { display: block; margin: 15px 0; }
+        input[type="radio"] { transform: scale(1.5); margin-right: 10px; }
+        button { width: 100%; padding: 15px; background: #007bff; color: white; border: none; cursor: pointer; margin-top: 10px; font-size: 18px; }
+        button:hover { background: #0056b3; }
+        #result { font-weight: bold; margin-top: 20px; }
+        #score { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div id="quiz">
+        <h1>Quiz para Estudiar Equivalencias de Estructuras</h1>
+        <p>Selecciona la categoría para el quiz (o "Todas" para aleatorio). Se generarán 10 preguntas de opción múltiple.</p>
+        
+        <label for="category">Categoría:</label>
+        <select id="category">
+            <option value="all">Todas</option>
+            <option value="Estructuras Monofasica (2 Hilos)">Estructuras Monofasica (2 Hilos)</option>
+            <option value="Estructuras Bifasica (3 Hilos)">Estructuras Bifasica (3 Hilos)</option>
+            <option value="Estructuras Trifasicas (4 Hilos)">Estructuras Trifasicas (4 Hilos)</option>
+            <option value="Complementos MT">Complementos MT</option>
+            <option value="Estructuras Trifasicas con Doble terna">Estructuras Trifasicas con Doble terna</option>
+            <option value="Estructuras Para Bancos de transformadores">Estructuras Para Bancos de transformadores</option>
+            <option value="Estructuras de Retenidas">Estructuras de Retenidas</option>
+            <option value="Alumbrado Publico">Alumbrado Publico</option>
+            <option value="Estructuras Secundarias">Estructuras Secundarias</option>
+            <option value="Complementos BT">Complementos BT</option>
+            <option value="Puesta tierra y protecciones">Puesta tierra y protecciones</option>
+            <option value="Separadores de Lineas secundarias">Separadores de Lineas secundarias</option>
+        </select>
+        
+        <button onclick="startQuiz()">Iniciar Quiz</button>
+        
+        <div id="questions"></div>
+        <button id="submit" onclick="submitQuiz()" style="display:none;">Enviar Respuestas</button>
+        <div id="score"></div>
+    </div>
+    
+    <script>
+        const data = [
+            {category: "Estructuras Monofasica (2 Hilos)", code_76_madera: "A-1", code_76_concreto: "MT-101/C", code_249_madera: "VA-1", code_249_concreto: "MT-601/C", name: "Construcción. Soporte sencillo con angulo hasta 5°"},
+            {category: "Estructuras Monofasica (2 Hilos)", code_76_madera: "A-2", code_76_concreto: "MT-102/C", code_249_madera: "VA-2", code_249_concreto: "MT-602/C", name: "Construcción. Soporte doble con angulo de 5° a  30°"},
+            {category: "Estructuras Monofasica (2 Hilos)", code_76_madera: "A-3", code_76_concreto: "MT-103/C", code_249_madera: "VA-3", code_249_concreto: "MT-603/C", name: "Construcción. Soporte en Susp. con angulo 30° a 60°"},
+            {category: "Estructuras Monofasica (2 Hilos)", code_76_madera: "A-4", code_76_concreto: "MT-104/C", code_249_madera: "VA-4", code_249_concreto: "MT-604/C", name: "Construcción. Doble Remate con angulo de 60° a 90°"},
+            {category: "Estructuras Monofasica (2 Hilos)", code_76_madera: "A-5", code_76_concreto: "MT-105/C", code_249_madera: "VA-5", code_249_concreto: "MT-605/C", name: "Construcción. En Remate"},
+            {category: "Estructuras Monofasica (2 Hilos)", code_76_madera: "A5-1", code_76_concreto: "MT-107/C", code_249_madera: "VA5-1", code_249_concreto: "MT-607/C", name: "Construcción. En Derivación"},
+            {category: "Estructuras Monofasica (2 Hilos)", code_76_madera: "A5-2", code_76_concreto: "MT-108/C", code_249_madera: "VA5-2", code_249_concreto: "MT-608/C", name: "Construcción.  En Derivación con Cortacircuito Fusible"},
+            {category: "Estructuras Monofasica (2 Hilos)", code_76_madera: "A-6", code_76_concreto: "MT-106/C", code_249_madera: "VA-6", code_249_concreto: "MT-606/C", name: "Construcción. Doble Remate"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "B-1", code_76_concreto: "MT-201/C", code_249_madera: "VB-1", code_249_concreto: "MT-701/C", name: "Construcción. Soporte Sencillo con Angulo hasta 5°"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "B-2", code_76_concreto: "MT-202/C", code_249_madera: "VB-2", code_249_concreto: "MT-702/C", name: "Construcción. Soporte doble con angulo de 5° a  30°"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "B-3", code_76_concreto: "MT-203/C", code_249_madera: "VB-3", code_249_concreto: "MT-703/C", name: "Construcción. Soporte en Suspensión  con Angulo de 30° a 60°"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "B4-1", code_76_concreto: "MT-204/C", code_249_madera: "VB4-1", code_249_concreto: "MT-704/C", name: "Construcción. Doble Remate con Angulo de 60° a 90°"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "B-45", code_76_concreto: "MT-205/C", code_249_madera: "VB-45", code_249_concreto: "MT-705/C", name: "Construcción. Horizontal con Angulo de  90°"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "B-5", code_76_concreto: "MT-206/C", code_249_madera: "VB-5", code_249_concreto: "MT-706/C", name: "Construcción en Remate Vertical"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "B-7", code_76_concreto: "MT-207/C", code_249_madera: "VB-7", code_249_concreto: "MT-707/C", name: "Construcción en Remate Horizontal"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "B-8", code_76_concreto: "MT-216/C", code_249_madera: "VB-8", code_249_concreto: "MT-716/C", name: "Construcción Doble Remate "},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "B-1, A5-2", code_76_concreto: "MT-208/C", code_249_madera: "VB-1, VA5-2", code_249_concreto: "MT-708/C", name: "Alineamiento con Derivación Monofásica"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "B-1, B7-1", code_76_concreto: "MT-209/C", code_249_madera: "VB-1, VB7-1", code_249_concreto: "MT-709/C", name: "Alineamiento con Derivación Bifásica"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "BB-1", code_76_concreto: "MT-219/C", code_249_madera: "VBB-1", code_249_concreto: "MT-719/C", name: "Alineamiento con Angulo hasta 5° voladizo Horizontal"},
+            {category: "Estructuras Bifasica (3 Hilos)", code_76_madera: "BB-2", code_76_concreto: "MT-222/C", code_249_madera: "VBB-2", code_249_concreto: "MT-722/C", name: "Alineamiento con Angulo de 5° a 25° voladizo Horizontal"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C-1", code_76_concreto: "MT-301/C", code_249_madera: "VC-1", code_249_concreto: "MT-801/C", name: "Construcción. Soporte Sencillo con angulo hasta 5°"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C1-1", code_76_concreto: "", code_249_madera: "VC1-1", code_249_concreto: "", name: "Construcción. Soporte Sencillo con angulo hasta 5°"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C1-SB", code_76_concreto: "", code_249_madera: "VC1-SB", code_249_concreto: "", name: "Construcción. Soporte Sencillo sin brazo, angulo  0°a 5°"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C-2", code_76_concreto: "", code_249_madera: "VC-2", code_249_concreto: "", name: "Construcción. Soporte doble con angulo de 5° a  30°"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C2-1", code_76_concreto: "MT-302/C", code_249_madera: "VC2-1", code_249_concreto: "MT-802/C", name: "Construcción. Soporte doble con angulo de 5° a  30°"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C2-SB", code_76_concreto: "", code_249_madera: "VC2-SB", code_249_concreto: "", name: "Construcción. Soporte Sencillo sin brazo, angulo  5°a 30°"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C-3", code_76_concreto: "MT-303/C", code_249_madera: "VC-3", code_249_concreto: "MT-803/C", name: "Construcción. Soporte en Suspensión  con Angulo de 30° a 60°"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C-4", code_76_concreto: "MT-304/C", code_249_madera: "VC-4", code_249_concreto: "MT-804/C", name: "Construcción. Doble Remate con Angulo de 60° a 90°"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C-45", code_76_concreto: "MT-305/C", code_249_madera: "VC-45", code_249_concreto: "MT-805/C", name: "Construcción. Horizontal con Angulo de  90°"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C-7", code_76_concreto: "MT-307/C", code_249_madera: "VC-7", code_249_concreto: "MT-807/C", name: "Construcción. En Remate"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C7-1", code_76_concreto: "", code_249_madera: "VC7-1", code_249_concreto: "", name: "Construcción  en Derivación Primaria Trifásica"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C7-2", code_76_concreto: "", code_249_madera: "VC7-2", code_249_concreto: "", name: "Construcción  en Derivación Trifásica con cortacircuito"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C7-3", code_76_concreto: "", code_249_madera: "VC7-3", code_249_concreto: "", name: " Derivación Trifásica con Pararrayo"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C7-M", code_76_concreto: "MT-323/C", code_249_madera: "VC7-M", code_249_concreto: "MT-823/C", name: "Terminal o Salida de Línea Primaria"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C7-MP", code_76_concreto: "", code_249_madera: "VC7-MP", code_249_concreto: "", name: "Construcción Banco de Medición Primaria"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C-8", code_76_concreto: "MT-316/C", code_249_madera: "VC-8", code_249_concreto: "MT-816/C", name: "Construcción Remate Doble Horizontal "},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "CB-M", code_76_concreto: "", code_249_madera: "VCB-M", code_249_concreto: "", name: "Construcción Banco de Medición Primaria"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "CB-1", code_76_concreto: "MT-319/C", code_249_madera: "VCB-1", code_249_concreto: "MT-819/C", name: "Construcción en Cruceta volada ( 0° a 5° )"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "CB-2", code_76_concreto: "MT-322/C", code_249_madera: "VCB-2", code_249_concreto: "MT-822/C", name: "Construcción en Cruceta volada  Remate doble ( 0° a 5° )"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "CH-1", code_76_concreto: "", code_249_madera: "VCH-1", code_249_concreto: "", name: "Doble Remate p/vanos < a 250 mts. Neutro en el poste"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "CH1-1", code_76_concreto: "", code_249_madera: "VCH1-1", code_249_concreto: "", name: "Doble Remate p/vanos < a 275 mts. Neutro en la cruceta"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "CS-3", code_76_concreto: "MT-342/C", code_249_madera: "VCS-3", code_249_concreto: "MT-842/C", name: "Montaje de Cuchilla Seccionadoras"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "CST-1", code_76_concreto: "", code_249_madera: "VCST-1", code_249_concreto: "", name: "Montaje Seccionador Tripolar con Mando"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "CST-2", code_76_concreto: "", code_249_madera: "VCST-2", code_249_concreto: "", name: "Montaje Seccionador Tripolar con Mando"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C1, A5-2", code_76_concreto: "MT-308/C", code_249_madera: "VC1, VA5-2", code_249_concreto: "MT-808/C", name: "Alineamiento con Derivación Monofásica"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C1, B7-1", code_76_concreto: "MT-309/C", code_249_madera: "VC1, VB7-1", code_249_concreto: "MT-809/C", name: "Alineamiento con Derivación Bifásica"},
+            {category: "Estructuras Trifasicas (4 Hilos)", code_76_madera: "C1, C7-1", code_76_concreto: "MT-310/C", code_249_madera: "VC1, VC7-1", code_249_concreto: "MT-810/C", name: "Alineamiento con Derivación Trifásica"},
+            {category: "Complementos MT", code_76_madera: "", code_76_concreto: "F4-MT/C", code_249_madera: "", code_249_concreto: "F4-MT/C", name: "Doble terminal suspensión"},
+            {category: "Complementos MT", code_76_madera: "", code_76_concreto: "F2-MT/C", code_249_madera: "", code_249_concreto: "F2-MT/C", name: " Terminal suspensión"},
+            {category: "Estructuras Trifasicas con Doble terna", code_76_madera: "", code_76_concreto: "LB-602/C", code_249_madera: "", code_249_concreto: "LB2-602/C", name: "Línea con Angulo de 1° a 6°"},
+            {category: "Estructuras Trifasicas con Doble terna", code_76_madera: "", code_76_concreto: "LB-603/C", code_249_madera: "", code_249_concreto: "LB2-603/C", name: "Línea con Angulo de 6° a 25°"},
+            {category: "Estructuras Trifasicas con Doble terna", code_76_madera: "", code_76_concreto: "LB-605/C", code_249_madera: "", code_249_concreto: "LB2-605/C", name: "Línea en voladizo hsta 5°"},
+            {category: "Estructuras Trifasicas con Doble terna", code_76_madera: "", code_76_concreto: "LB-611/C", code_249_madera: "", code_249_concreto: "LB2-611/C", name: "Línea con Angulo de 61° a  90°"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-105", code_76_concreto: "TR-104/C", code_249_madera: "VG-105", code_249_concreto: "TR2-104/C", name: "Montaje de Transformador Convencional 1ø"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-107", code_76_concreto: "TR-105/C", code_249_madera: "VG-107", code_249_concreto: "TR2-105/C", name: "Montaje de Transformador Conv 1ø. C/acometida Triplex (Exclusivo)"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-108", code_76_concreto: "TR-107-1/C", code_249_madera: "VG-108", code_249_concreto: "TR2-107-1/C", name: "Montaje de Transformador Conv. C/Cable Multiplex (L. Sec)"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-210", code_76_concreto: "TR-211-1/C", code_249_madera: "VG-210", code_249_concreto: "TR2-211-1/C", name: "Montaje de 2 Transformadores  Convencionales"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-211", code_76_concreto: "", code_249_madera: "VG-211", code_249_concreto: "TR2-211-2/C", name: "Montaje de 2 Transformadores Conv. C/Cable Multiplex (L. Sec)"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-310", code_76_concreto: "TR-305/C", code_249_madera: "VG-310", code_249_concreto: "TR2-305/C", name: "Montaje de 3 Transformador Convencionales"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-311", code_76_concreto: "TR-306/C", code_249_madera: "VG-311", code_249_concreto: "TR2-306/C", name: "Montaje de 3 Transformador Convencionales c/cable forrado"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-360MP", code_76_concreto: "", code_249_madera: "VG-360MP", code_249_concreto: "", name: "Montaje Banco Trifásico c/platafor. Y c/medición Primaria"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-106", code_76_concreto: "", code_249_madera: "VG-106", code_249_concreto: "", name: ""},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-400", code_76_concreto: "", code_249_madera: "VG-400", code_249_concreto: "", name: "Montaje Banco Trifásico de Capacitores c/control"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-410", code_76_concreto: "", code_249_madera: "VG-410", code_249_concreto: "", name: "Montaje Banco Trifásico de Capacitores fijos"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-410-1", code_76_concreto: "", code_249_madera: "VG-410-1", code_249_concreto: "", name: "Bancos Trifásicos de Capacitores conexiones directas"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-420", code_76_concreto: "", code_249_madera: "VG-420", code_249_concreto: "", name: "Montaje Banco Monofásico. De Capacitores fijos"},
+            {category: "Estructuras Para Bancos de transformadores", code_76_madera: "G-500", code_76_concreto: "", code_249_madera: "VG-500", code_249_concreto: "", name: "Regulador de Voltaje Trifásico en base de concreto"},
+            {category: "Estructuras de Retenidas", code_76_madera: "D1-1", code_76_concreto: "HA-100ab/C", code_249_madera: "D1-1", code_249_concreto: "HA-100ab/C", name: "Retenida sencillac/perno Guardacabo y ancla(a baja tensión,b media tensión)"},
+            {category: "Estructuras de Retenidas", code_76_madera: "D1-2", code_76_concreto: "HA-108/C", code_249_madera: "D1-2", code_249_concreto: "HA-108/C", name: "Retenida  Doble a( baja tensión, media tensión)"},
+            {category: "Estructuras de Retenidas", code_76_madera: "D2-1", code_76_concreto: "", code_249_madera: "D2-1", code_249_concreto: "", name: "Retenida sencilla c/placa de refuerzo y ancla"},
+            {category: "Estructuras de Retenidas", code_76_madera: "D3-1", code_76_concreto: "HA-104/C", code_249_madera: "D3-1", code_249_concreto: "HA-104/C", name: "Retenida Aerea sencilla tipo perno atravezado"},
+            {category: "Estructuras de Retenidas", code_76_madera: "D4-1", code_76_concreto: "HA-106/C", code_249_madera: "D4-1", code_249_concreto: "HA-106/C", name: "Retenida en Compresión"},
+            {category: "Estructuras de Retenidas", code_76_madera: "D5", code_76_concreto: "HA-101/C", code_249_madera: "D5", code_249_concreto: "HA-101/C", name: "Entierre de Ancla"},
+            {category: "Alumbrado Publico", code_76_madera: "AP-1", code_76_concreto: "AP-101/C", code_249_madera: "AP-1", code_249_concreto: "", name: "Soporte de 6' p/luminaria de alumbrado público en poste redondo"},
+            {category: "Alumbrado Publico", code_76_madera: "AP-2", code_76_concreto: "AP-102/C", code_249_madera: "AP-2", code_249_concreto: "", name: "Soporte de 8' p/luminaria de alumbrado público en poste redondo"},
+            {category: "Alumbrado Publico", code_76_madera: "", code_76_concreto: "AP-103/C", code_249_madera: "", code_249_concreto: "", name: "Soporte de luminaria 6' para baja tensión"},
+            {category: "Alumbrado Publico", code_76_madera: "", code_76_concreto: "AP-104/C", code_249_madera: "", code_249_concreto: "", name: "Soporte de luminaria 8' para baja tensión"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-8", code_76_concreto: "", code_249_madera: "J-8", code_249_concreto: "", name: "En alineamiento de 0° a 5°"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-10", code_76_concreto: "", code_249_madera: "J-10", code_249_concreto: "", name: "En alineamiento de 5° a 30°"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-12", code_76_concreto: "", code_249_madera: "J-12", code_249_concreto: "", name: "En Remate"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-14", code_76_concreto: "", code_249_madera: "J-14", code_249_concreto: "", name: "Remate doble sin jumper"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-16", code_76_concreto: "", code_249_madera: "J-16", code_249_concreto: "", name: "Remate doble con jumper(180°)"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-18", code_76_concreto: "", code_249_madera: "J-18", code_249_concreto: "", name: "Remate doble con jumper(90°)"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-20", code_76_concreto: "", code_249_madera: "J-20", code_249_concreto: "", name: "Remate triple con jumper"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-22", code_76_concreto: "", code_249_madera: "J-22", code_249_concreto: "", name: "Línea tangente y remate en derivación"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-24", code_76_concreto: "", code_249_madera: "J-24", code_249_concreto: "", name: "Cruce de línea con jumper (90°)"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-8", code_76_concreto: "BT-101/C", code_249_madera: "J-34", code_249_concreto: "BT-101/C", name: "Soporte secundario para conductor  triplex de 0 a 5°"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-34", code_76_concreto: "BT-102/C", code_249_madera: "J-34", code_249_concreto: "BT-102/C", name: "Soporte secundario para conductor  triplex de 6 a 60°"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-18", code_76_concreto: "BT-103/C", code_249_madera: "CJ-18", code_249_concreto: "BT-103/C", name: "soporte secundario de remate de 61 a90°"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-30", code_76_concreto: "BT-104/C", code_249_madera: "J-30", code_249_concreto: "BT-104/C", name: "soporte secundario de remate "},
+            {category: "Estructuras Secundarias", code_76_madera: "2J-34", code_76_concreto: "BT-105/C", code_249_madera: "2J-34", code_249_concreto: "BT-105/C", name: "soporte secundario pasante doble jumpiado"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-12", code_76_concreto: "F1-BT/C", code_249_madera: "J-12", code_249_concreto: "F1-BT/C", name: "Remate sencillo"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-16", code_76_concreto: "F2-BT/C", code_249_madera: "J-16", code_249_concreto: "F2-BT/C", name: "Doble Remate"},
+            {category: "Estructuras Secundarias", code_76_madera: "J-36", code_76_concreto: "BT-107/C", code_249_madera: "J-36", code_249_concreto: "BT-107/C", name: "Acometida con conductor multiplex( Empalme)"},
+            {category: "Complementos BT", code_76_madera: "", code_76_concreto: "SU-BT/C", code_249_madera: "", code_249_concreto: "SU-BT/C", name: "Suspension en BT(soporte base ancha , aislador de carrete perno)"},
+            {category: "Complementos BT", code_76_madera: "", code_76_concreto: "CSU-BT/C", code_249_madera: "", code_249_concreto: "CSU-BT/C", name: "Suspension en BT(soporte base ancha y aislador de carrete)"},
+            {category: "Complementos BT", code_76_madera: "", code_76_concreto: "IC-BT/C", code_249_madera: "", code_249_concreto: "IC-BT/C", name: "Acometida"},
+            {category: "Complementos BT", code_76_madera: "", code_76_concreto: "AL-BT/C", code_249_madera: "", code_249_concreto: "AL-BT/C", name: "Linea de baja tension en alineamiento"},
+            {category: "Puesta tierra y protecciones", code_76_madera: "M2-1", code_76_concreto: "PR-101/C", code_249_madera: "M2-1", code_249_concreto: "PR-101/C", name: "Proteccion para aterrizar"},
+            {category: "Puesta tierra y protecciones", code_76_madera: "", code_76_concreto: "PR-201/C", code_249_madera: "", code_249_concreto: "PR-201/C", name: "Corta Circuito Fusible con aparta Rayo"},
+            {category: "Puesta tierra y protecciones", code_76_madera: "", code_76_concreto: "PR-202/C", code_249_madera: "", code_249_concreto: "PR-202/C", name: "Corta Circuito Fusible 3ø (Trifasico)"},
+            {category: "Puesta tierra y protecciones", code_76_madera: "", code_76_concreto: "PR-205/C", code_249_madera: "", code_249_concreto: "PR-205/C", name: "Corta Circuito Fusible, con derivacion 1ø"},
+            {category: "Puesta tierra y protecciones", code_76_madera: "", code_76_concreto: "PR-208/C", code_249_madera: "", code_249_concreto: "PR-207/C", name: "Corta circuitos Fusible 3ø (Tripolar)"},
+            {category: "Puesta tierra y protecciones", code_76_madera: "", code_76_concreto: "PR-208/C", code_249_madera: "", code_249_concreto: "PR-208/C", name: "Corta circuitos Fusible 3ø en doble terminal"},
+            {category: "Separadores de Lineas secundarias", code_76_madera: "SA-01", code_76_concreto: "", code_249_madera: "SA-01", code_249_concreto: "", name: "Acometida para cables en separadores de madera tipo pinco. Para vanos cortos "},
+            {category: "Separadores de Lineas secundarias", code_76_madera: "SA-02", code_76_concreto: "", code_249_madera: "SA-02", code_249_concreto: "", name: "Acometida para cable duplex en separador de madera. Para vanos cortos "},
+            {category: "Separadores de Lineas secundarias", code_76_madera: "SA-03", code_76_concreto: "", code_249_madera: "SA-03", code_249_concreto: "", name: "Acometida para cable triplex en separador de madera. Para vanos cortos "},
+            {category: "Separadores de Lineas secundarias", code_76_madera: "J-8P", code_76_concreto: "", code_249_madera: "J-8P", code_249_concreto: "", name: "J-10 En adición con separadores tipo pinco. Con perno neutro"},
+            {category: "Separadores de Lineas secundarias", code_76_madera: "J-10P", code_76_concreto: "", code_249_madera: "J-10P", code_249_concreto: "", name: "J-10 En adición con separadores tipo pinco. Con soporte"}
+        ].filter(item => item.name.trim() !== "");
+
+        let questions = [];
+        let answers = [];
+
+        function startQuiz() {
+            const selectedCategory = document.getElementById("category").value;
+            let filteredData = data;
+            if (selectedCategory !== "all") {
+                filteredData = data.filter(item => item.category === selectedCategory);
+            }
+            if (filteredData.length < 4) {
+                alert("No hay suficientes datos en esta categoría para generar un quiz.");
+                return;
+            }
+
+            questions = [];
+            for (let i = 0; i < 10; i++) {
+                const randomItem = filteredData[Math.floor(Math.random() * filteredData.length)];
+                const voltage = Math.random() < 0.5 ? "76" : "249";
+                const post = Math.random() < 0.5 ? "madera" : "concreto";
+                let code = randomItem[`code_${voltage}_${post}`];
+                if (!code) continue;
+
+                const correctName = randomItem.name;
+
+                let options = [correctName];
+                while (options.length < 4) {
+                    const wrongItem = data[Math.floor(Math.random() * data.length)].name;
+                    if (!options.includes(wrongItem)) {
+                        options.push(wrongItem);
+                    }
+                }
+                options = shuffle(options);
+
+                questions.push({
+                    question: `¿Cuál es el nombre de montaje para el código "${code}" en voltaje ${voltage === "76" ? "7.6/13.2KV" : "14.4/24.9KV"}, poste de ${post}, categoría "${randomItem.category}"?`,
+                    options: options,
+                    correct: correctName
+                });
+            }
+
+            displayQuestions();
+            document.getElementById("submit").style.display = "block";
+        }
+
+        function displayQuestions() {
+            const questionsDiv = document.getElementById("questions");
+            questionsDiv.innerHTML = "";
+            questions.forEach((q, index) => {
+                const div = document.createElement("div");
+                div.classList.add("question");
+                div.innerHTML = `<p>${q.question}</p>`;
+                q.options.forEach((opt, optIndex) => {
+                    div.innerHTML += `
+                        <label>
+                            <input type="radio" name="q${index}" value="${opt}">
+                            ${opt}
+                        </label>
+                    `;
+                });
+                questionsDiv.appendChild(div);
+            });
+        }
+
+        function submitQuiz() {
+            let score = 0;
+            questions.forEach((q, index) => {
+                const selected = document.querySelector(`input[name="q${index}"]:checked`);
+                if (selected && selected.value === q.correct) {
+                    score++;
+                }
+            });
+            document.getElementById("score").innerText = `Puntuación: ${score} / ${questions.length}`;
+            document.getElementById("submit").style.display = "none";
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+    </script>
+</body>
+</html>
